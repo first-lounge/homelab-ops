@@ -24,6 +24,7 @@
 | 항목                                          | 메모리                   |
 | --------------------------------------------- | ------------------------ |
 | Proxmox 호스트                                | 1.8GB                    |
+| 관리용 VM ctl01 (Ansible 제어 노드)           | 0.5GB                    |
 | 모니터링 VM (Prometheus·Grafana·Alertmanager) | 2GB                      |
 | DB VM (PostgreSQL)                            | 1GB                      |
 | 웹 VM (nginx)                                 | 0.75GB                   |
