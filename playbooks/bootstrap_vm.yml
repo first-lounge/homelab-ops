@@ -1,13 +1,13 @@
 - name: Provision Ubuntu VM on Proxmox
   hosts: localhost
+  module_defaults:
+    group/community.general.proxmox:
+      api_host: "{{ proxmox_api_host }}"
+      api_user: "{{ proxmox_api_user }}"
+      api_token_id: "{{ proxmox_api_token_id  }}"
+      api_token_secret: "{{ proxmox_api_token_secret  }}"
+      validate_certs: false
   vars:
-    module_defaults:
-      group/community.general.proxmox_kvm:
-        api_host: "{{ proxmox_api_host }}"
-        api_user: "{{ proxmox_api_user }}"
-        api_token_id: "{{ proxmox_api_token_id  }}"
-        api_token_secret: "{{ proxmox_api_token_secret  }}"
-        validate_certs: false
     node: "{{ proxmox_node }}"
     template_vmid: 9000
     storage: "local-lvm"
@@ -27,7 +27,7 @@
         vmid: 123
         memory: 2048
         ip: 10.10.10.23
-        disk_size: 100
+        disk_size: 50
   tasks:
     - name: Clone VM from Cloud-Init template # Template 복제
       community.general.proxmox_kvm:
