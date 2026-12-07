@@ -1,80 +1,19 @@
-- name: Install Services on Each VM
-  hosts: localhost
-  module_defaults:
-    community.general.proxmox_kvm: &pve_api
-      api_host: "{{ proxmox_api_host }}"
-      api_user: "{{ proxmox_api_user }}"
-      api_token_id: "{{ proxmox_api_token_id  }}"
-      api_token_secret: "{{ proxmox_api_token_secret  }}"
-      validate_certs: false
-    community.general.proxmox_disk: *pve_api
-  vars:
-    node: "{{ proxmox_node }}"
-    template_vmid: 9000
-    storage: "local-lvm"
-    gateway: 10.10.10.1
-    vms:
-      - name: web01
-        vmid: 121
-        memory: 768
-        ip: 10.10.10.21
-        disk_size: 10
-      - name: db01
-        vmid: 122
-        memory: 1024
-        ip: 10.10.10.22
-        disk_size: 30
-      - name: mon01
-        vmid: 123
-        memory: 2048
-        ip: 10.10.10.23
-        disk_size: 50
+- name: Install Node Exporter on all VMs
+  hosts: services
+  become: true
   tasks:
-    - name: Clone VM from Cloud-Init template # Template 복제
-      community.general.proxmox_kvm:
-        node: "{{ node }}"
-        vmid: "{{ template_vmid }}"
-        clone: "{{ template_vmid }}"
-        newid: "{{ item.vmid }}"
-        name: "{{ item.name }}"
-        full: true
-        storage: "{{ storage }}"
-        timeout: 300
+    - name: Install Node Exporter
+      ansible.builtin.apt:
+        name: prometheus-node-exporter
         state: present
-      loop: "{{ vms }}"
-      loop_control:
-        label: "{{ item.name }}"
-
-    - name: Configure VM hardware and Cloud-Init  # 메모리, IP(cloud-init) 설정
-      community.general.proxmox_kvm:
-        node: "{{ node }}"
-        name: "{{ item.name }}"
-        vmid: "{{ item.vmid }}"
-        memory: "{{ item.memory }}"
-        ipconfig:
-          ipconfig0: "ip={{ item.ip }}/24,gw={{ gateway }}"
-        update: true
-      loop: "{{ vms }}"
-      loop_control:
-        label: "{{ item.name }}"
-
-    - name: Grow Existing Disk  # 디스크 늘리기
-      community.general.proxmox_disk:
-        name: "{{ item.name }}"
-        vmid: "{{ item.vmid }}"
-        disk: scsi0
-        size: "{{ item.disk_size }}G"
-        state: resized
-      loop: "{{ vms }}"
-      loop_control:
-        label: "{{ item.name }}"
-
-    - name: Start VM # VM 시작
-      community.general.proxmox_kvm:
-        node: "{{ node }}"
-        name: "{{ item.name }}"
-        vmid: "{{ item.vmid }}"
+        update_cache: true
+    
+    - name: Start and enable Node Exporter
+      ansible.builtin.service:
+        name: prometheus-node-exporter
         state: started
-      loop: "{{ vms }}"
-      loop_control:
-        label: "{{ item.name }}"
+        enabled: true
+
+    - name: Check Node Exporter metrics endpoint
+      ansible.builtin.uri:
+        url: http://localhost:9100/metrics
