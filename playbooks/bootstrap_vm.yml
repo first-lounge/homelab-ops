@@ -1,10 +1,13 @@
 - name: Provision Ubuntu VM on Proxmox
   hosts: localhost
   vars:
-    api_host: "{{ proxmox_api_host }}"
-    api_user: "{{ proxmox_api_user }}"
-    api_token_id: "{{ proxmox_api_token_id  }}"
-    api_token_secret: "{{ proxmox_api_token_secret  }}"
+    module_defaults:
+      group/community.general.proxmox_kvm:
+        api_host: "{{ proxmox_api_host }}"
+        api_user: "{{ proxmox_api_user }}"
+        api_token_id: "{{ proxmox_api_token_id  }}"
+        api_token_secret: "{{ proxmox_api_token_secret  }}"
+        validate_certs: false
     node: "{{ proxmox_node }}"
     template_vmid: 9000
     storage: "local-lvm"
@@ -28,11 +31,6 @@
   tasks:
     - name: Clone VM from Cloud-Init template # Template 복제
       community.general.proxmox_kvm:
-        api_host: "{{ api_host }}"
-        api_user: "{{ api_user }}"
-        api_token_id: "{{ api_token_id }}"
-        api_token_secret: "{{ api_token_secret }}"
-        validate_certs: false
         node: "{{ node }}"
         vmid: "{{ template_vmid }}"
         clone: "{{ template_vmid }}"
@@ -48,11 +46,6 @@
 
     - name: Configure VM hardware and Cloud-Init  # 메모리, IP(cloud-init) 설정
       community.general.proxmox_kvm:
-        api_host: "{{ api_host }}"
-        api_user: "{{ api_user }}"
-        api_token_id: "{{ api_token_id }}"
-        api_token_secret: "{{ api_token_secret }}"
-        validate_certs: false
         node: "{{ node }}"
         name: "{{ item.name }}"
         vmid: "{{ item.vmid }}"
@@ -66,11 +59,6 @@
 
     - name: Grow Existing Disk  # 디스크 늘리기
       community.general.proxmox_disk:
-        api_host: "{{ api_host }}"
-        api_user: "{{ api_user }}"
-        api_token_id: "{{ api_token_id }}"
-        api_token_secret: "{{ api_token_secret }}"
-        validate_certs: false
         name: "{{ item.name }}"
         vmid: "{{ item.vmid }}"
         disk: scsi0
@@ -82,11 +70,6 @@
 
     - name: Start VM # VM 시작
       community.general.proxmox_kvm:
-        api_host: "{{ api_host }}"
-        api_user: "{{ api_user }}"
-        api_token_id: "{{ api_token_id }}"
-        api_token_secret: "{{ api_token_secret }}"
-        validate_certs: false
         node: "{{ node }}"
         name: "{{ item.name }}"
         vmid: "{{ item.vmid }}"
