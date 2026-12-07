@@ -15,16 +15,19 @@
     gateway: 10.10.10.1
     vms:
       - name: web01
+        user: webops
         vmid: 121
         memory: 768
         ip: 10.10.10.21
         disk_size: 10
       - name: db01
+        user: dbops
         vmid: 122
         memory: 1024
         ip: 10.10.10.22
         disk_size: 30
       - name: mon01
+        user: monops
         vmid: 123
         memory: 2048
         ip: 10.10.10.23
@@ -48,6 +51,7 @@
     - name: Configure VM hardware and Cloud-Init  # 메모리, IP(cloud-init) 설정
       community.general.proxmox_kvm:
         node: "{{ node }}"
+        ciuser: "{{ item.user }}"
         name: "{{ item.name }}"
         vmid: "{{ item.vmid }}"
         memory: "{{ item.memory }}"
