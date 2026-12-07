@@ -1,12 +1,13 @@
 - name: Provision Ubuntu VM on Proxmox
   hosts: localhost
   module_defaults:
-    group/community.general.proxmox:
+    community.general.proxmox_kvm: &pve_api
       api_host: "{{ proxmox_api_host }}"
       api_user: "{{ proxmox_api_user }}"
       api_token_id: "{{ proxmox_api_token_id  }}"
       api_token_secret: "{{ proxmox_api_token_secret  }}"
       validate_certs: false
+    community.general.proxmox_disk: *pve_api
   vars:
     node: "{{ proxmox_node }}"
     template_vmid: 9000
