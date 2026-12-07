@@ -33,7 +33,7 @@
 ## 진행 상황
 
 - [x] Proxmox 설치 및 설치 기록 (`docs/01-proxmox-install.md`)
-- [ ] VM 템플릿 + Ansible로 VM 생성
+- [x] VM 템플릿 + Ansible로 VM 생성
 - [ ] Ansible로 서비스 설치 (모니터링·웹·DB)
 - [ ] 점검·패치 플레이북
 - [ ] 백업 및 복구 테스트 자동화

@@ -1,0 +1,61 @@
+- name: Provision Ubuntu VM on Proxmox
+  hosts: localhost
+  vars:
+    api_host: "{{ proxmox_api_host }}"
+    api_user: "{{ proxmox_api_user }}"
+    api_token_id: "{{ proxmox_api_token_id  }}"
+    api_token_secret: "{{ proxmox_api_token_secret  }}"
+    node: "{{ proxmox_node }}"
+    template_vmid: 9000
+    storage: "local-lvm"
+    gateway: 10.10.10.1
+    vms:
+      - name: web01
+        vmid: 121
+        memory: 768
+        ip: 10.10.10.21
+      - name: db01
+        vmid: 122
+        memory: 1024
+        ip: 10.10.10.22
+      - name: mon01
+        vmid: 123
+        memory: 2048
+        ip: 10.10.10.23
+  tasks:
+    - name: Clone VM from Cloud-Init template
+      community.general.proxmox_kvm:
+        api_host: "{{ api_host }}"
+        api_user: "{{ api_user }}"
+        api_token_id: "{{ api_token_id }}"
+        api_token_secret: "{{ api_token_secret }}"
+        validate_certs: false
+        node: "{{ node }}"
+        vmid: "{{ template_vmid }}"
+        clone: "{{ template_vmid }}"
+        newid: "{{ item.vmid }}"
+        name: "{{ item.name }}"
+        full: true
+        storage: "{{ storage }}"
+        state: present
+      loop: "{{ vms }}"
+      loop_control:
+        label: "{{ item.name }}"
+
+    - name: Configure VM hardware and Cloud-Init
+      community.general.proxmox_kvm:
+        api_host: "{{ api_host }}"
+        api_user: "{{ api_user }}"
+        api_token_id: "{{ api_token_id }}"
+        api_token_secret: "{{ api_token_secret }}"
+        validate_certs: false
+        node: "{{ node }}"
+        name: "{{ item.name }}"
+        vmid: "{{ item.vmid }}"
+        memory: "{{ item.memory }}"
+        ipconfig:
+          ipconfig0: "ip={{ item.ip }}/24,gw={{ gateway }}"
+        update: true
+      loop: "{{ vms }}"
+      loop_control:
+        label: "{{ item.name }}"
