@@ -7,6 +7,7 @@
         name: prometheus-node-exporter
         state: present
         update_cache: true
+        cache_valid_time: 3600
     
     - name: Start and enable Node Exporter
       ansible.builtin.service:
