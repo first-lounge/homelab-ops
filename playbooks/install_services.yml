@@ -39,7 +39,7 @@
     - name: Deploy Prometheus alert rules
       ansible.builtin.copy:
         src: ../files/alert_rules.yml
-        dest: /etc/prometheus
+        dest: /etc/prometheus/alert_rules.yml
         validate: promtool check rules %s
       notify: restart prometheus
       
@@ -116,4 +116,58 @@
     - name: restart alertmanager
       ansible.builtin.systemd:
         name: prometheus-alertmanager
+        state: restarted
+
+- name: Install Grafana on Monitoring VM
+  hosts: monitoring
+  become: true
+  tasks:
+    - name: Add Grafana repo with key
+      ansible.builtin.deb822_repository:
+        name: grafana
+        types: deb
+        uris: https://apt.grafana.com
+        suites: stable
+        components:
+          - main
+        signed_by: https://apt.grafana.com/gpg.key
+        
+    - name: Install Grafana
+      ansible.builtin.apt:
+        name: grafana
+        state: present
+        update_cache: true
+
+    - name: Start and Enable Grafana
+      ansible.builtin.service:
+        name: grafana-server
+        state: started
+        enabled: true
+
+    - name: Deploy Grafana datasources
+      ansible.builtin.copy:
+        src: ../files/grafana-datasources.yml
+        dest: /etc/grafana/provisioning/datasources/prometheus.yml
+      notify: restart grafana
+    
+    - name: Run Handler Now
+      ansible.builtin.meta: flush_handlers
+
+    - name: Check Grafana ready
+      ansible.builtin.uri:
+        url: http://localhost:3000/api/health
+        status_code: 200
+      register: result
+      until: result.status == 200
+      retries: 5
+      delay: 5
+    
+    - name: Debug result
+      ansible.builtin.debug:
+        var: result
+
+  handlers:
+    - name: restart grafana
+      ansible.builtin.systemd:
+        name: grafana-server
         state: restarted
