@@ -65,29 +65,29 @@
         name: prometheus
         state: restarted
 
-- name: Install Alert Manager on Monitoring VM
+- name: Install Alertmanager on Monitoring VM
   hosts: monitoring
   become: true
   tasks:
-    - name: Install Alert Manager
+    - name: Install Alertmanager
       ansible.builtin.apt:
         name: prometheus-alertmanager
         state: present
         update_cache: true
         cache_valid_time: 3600
 
-    # - name: Start and Enable Alert Manager
-    #   ansible.builtin.service:
-    #     name: prometheus-alertmanager
-    #     state: started
-    #     enabled: true
+    - name: Start and Enable Alertmanager
+      ansible.builtin.service:
+        name: prometheus-alertmanager
+        state: started
+        enabled: true
 
-    # - name: Deploy Prometheus config
-    #   ansible.builtin.template:
-    #     src: ../templates/prometheus.yml.j2
-    #     dest: /etc/prometheus/prometheus.yml
-    #     validate: promtool check config %s
-    #   notify: restart alertmanager
+    - name: Deploy Alertmanager config
+      ansible.builtin.template:
+        src: ../templates/alertmanager.yml.j2
+        dest: /etc/prometheus/alertmanager.yml
+        validate: amtool check-config %s
+      notify: restart alertmanager
     
     # - name: Run Handler Now
     #   ansible.builtin.meta: flush_handlers
@@ -105,8 +105,8 @@
   #     ansible.builtin.debug:
   #       var: result
 
-  # handlers:
-  #   - name: restart alertmanager
-  #     ansible.builtin.systemd:
-  #       name: prometheus-alertmanager
-  #       state: restarted
+  handlers:
+    - name: restart alertmanager
+      ansible.builtin.systemd:
+        name: prometheus-alertmanager
+        state: restarted

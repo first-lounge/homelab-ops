@@ -1,5 +1,11 @@
+# Proxmox
 proxmox_api_host: 10.10.10.1
 proxmox_api_user: ansible@pve
 proxmox_api_token_id: automation
 proxmox_api_token_secret: "{{ vault_proxmox_token_secret }}"
 proxmox_node: proxmox
+
+# Alertmanager
+smtp_username: "{{ vault_smtp_username }}"
+smtp_password: "{{ vault_smtp_password }}"
+alert_email_to: "{{ vault_alert_email_to }}"
