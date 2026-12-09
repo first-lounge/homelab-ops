@@ -36,6 +36,13 @@
         state: started
         enabled: true
 
+    - name: Deploy Prometheus alert rules
+      ansible.builtin.copy:
+        src: ../files/alert_rules.yml
+        dest: /etc/prometheus
+        validate: promtool check rules %s
+      notify: restart prometheus
+      
     - name: Deploy Prometheus config
       ansible.builtin.template:
         src: ../templates/prometheus.yml.j2
@@ -89,21 +96,21 @@
         validate: amtool check-config %s
       notify: restart alertmanager
     
-    # - name: Run Handler Now
-    #   ansible.builtin.meta: flush_handlers
+    - name: Run Handler Now
+      ansible.builtin.meta: flush_handlers
 
-  #   - name: Check Prometheus ready
-  #     ansible.builtin.uri:
-  #       url: http://localhost:9090/-/ready
-  #       status_code: 200
-  #     register: result
-  #     until: result.status == 200
-  #     retries: 5
-  #     delay: 5
+    - name: Check Alertmanager ready
+      ansible.builtin.uri:
+        url: http://localhost:9093/-/ready
+        status_code: 200
+      register: result
+      until: result.status == 200
+      retries: 5
+      delay: 5
     
-  #   - name: Debug result
-  #     ansible.builtin.debug:
-  #       var: result
+    - name: Debug result
+      ansible.builtin.debug:
+        var: result
 
   handlers:
     - name: restart alertmanager

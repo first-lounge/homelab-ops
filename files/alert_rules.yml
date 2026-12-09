@@ -1,0 +1,10 @@
+groups:
+  - name: homelab
+    rules:
+      - alert: InstanceDown
+        expr: up{job="node"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.hostname }} 응답 없음"
