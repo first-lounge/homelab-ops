@@ -30,17 +30,36 @@
         update_cache: true
         cache_valid_time: 3600
 
-    # - name: 수집 대상 vm 추가
-    #   ansible.builtin.template:
-    #     src: /templates/prometheus.yml.j2
-    #     dest: /etc/prometheus/prometheus.yml
-    #   notify: restart prometheus
-    
-    # - name: Restart Prometheus 
-    #   ansible.builtin.service:
-    #     name: prometheus
-    #     state: restarted
+    - name: Start and Enable Prometheus
+      ansible.builtin.service:
+        name: prometheus
+        state: started
+        enabled: true
 
-    # - name: Check Prometheus Endpoint
-    #   ansible.builtin.uri:
-    #     url: http://localhost:9090/-/ready
+    - name: Deploy Prometheus config
+      ansible.builtin.template:
+        src: ../templates/prometheus.yml.j2
+        dest: /etc/prometheus/prometheus.yml
+      notify: restart prometheus
+    
+    - name: Run Handler Now
+      ansible.builtin.meta: flush_handlers
+
+    - name: Check Prometheus ready
+      ansible.builtin.uri:
+        url: http://localhost:9090/-/ready
+        status_code: 200
+      register: result
+      until: result.status == 200
+      retries: 5
+      delay: 5
+    
+    - name: Debug result
+      ansible.builtin.debug:
+        var: result
+
+  handlers:
+    - name: restart prometheus  # notify의 이름과 정확히 같아야 함
+      ansible.builtin.systemd:
+        name: prometheus
+        state: restarted
