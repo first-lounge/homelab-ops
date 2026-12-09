@@ -19,7 +19,7 @@
       ansible.builtin.uri:
         url: http://localhost:9100/metrics
 
-- name: Install Observability Services on Monitoring VM
+- name: Install Prometheus on Monitoring VM
   hosts: monitoring
   become: true
   tasks:
@@ -40,6 +40,7 @@
       ansible.builtin.template:
         src: ../templates/prometheus.yml.j2
         dest: /etc/prometheus/prometheus.yml
+        validate: promtool check config %s
       notify: restart prometheus
     
     - name: Run Handler Now
@@ -63,3 +64,49 @@
       ansible.builtin.systemd:
         name: prometheus
         state: restarted
+
+- name: Install Alert Manager on Monitoring VM
+  hosts: monitoring
+  become: true
+  tasks:
+    - name: Install Alert Manager
+      ansible.builtin.apt:
+        name: prometheus-alertmanager
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    # - name: Start and Enable Alert Manager
+    #   ansible.builtin.service:
+    #     name: prometheus-alertmanager
+    #     state: started
+    #     enabled: true
+
+    # - name: Deploy Prometheus config
+    #   ansible.builtin.template:
+    #     src: ../templates/prometheus.yml.j2
+    #     dest: /etc/prometheus/prometheus.yml
+    #     validate: promtool check config %s
+    #   notify: restart alertmanager
+    
+    # - name: Run Handler Now
+    #   ansible.builtin.meta: flush_handlers
+
+  #   - name: Check Prometheus ready
+  #     ansible.builtin.uri:
+  #       url: http://localhost:9090/-/ready
+  #       status_code: 200
+  #     register: result
+  #     until: result.status == 200
+  #     retries: 5
+  #     delay: 5
+    
+  #   - name: Debug result
+  #     ansible.builtin.debug:
+  #       var: result
+
+  # handlers:
+  #   - name: restart alertmanager
+  #     ansible.builtin.systemd:
+  #       name: prometheus-alertmanager
+  #       state: restarted
