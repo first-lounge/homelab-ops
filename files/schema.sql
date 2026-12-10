@@ -37,8 +37,11 @@ CREATE TABLE IF NOT EXISTS sales_list (
 -- 4. price_info: 가격 정보 (차량 1대 = 지불 방식 수만큼 여러 줄)
 CREATE TABLE IF NOT EXISTS price_info (
     id           INT NOT NULL REFERENCES main (id),
-    pc_type      VARCHAR NOT NULL,
+    pc_type      VARCHAR,      -- 2025년 데이터 일부는 NULL. UNIQUE는 NULL끼리 겹쳐도 허용
     monthly_cost INT,
     price        INT,
     CONSTRAINT price_info_id_pc_type_key UNIQUE (id, pc_type)
 );
+
+-- 이미 만들어진 테이블에도 적용 (이미 NULL 허용이면 아무 일도 안 일어남)
+ALTER TABLE price_info ALTER COLUMN pc_type DROP NOT NULL;
