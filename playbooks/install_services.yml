@@ -171,3 +171,54 @@
       ansible.builtin.systemd:
         name: grafana-server
         state: restarted
+
+- name: Install MySQL on DB VM
+  hosts: db
+  become: true
+  module_defaults:
+    community.mysql.mysql_db: &mysql_root
+      login_unix_socket: /run/mysqld/mysqld.sock
+    community.mysql.mysql_user: *mysql_root
+  tasks:
+    - name: Install MySQL
+      ansible.builtin.apt:
+        name:
+          - mysql-server
+          - python3-pymysql
+        state: present
+        update_cache: true
+
+    - name: Start and Enable MySQL
+      ansible.builtin.service:
+        name: mysql
+        state: started
+        enabled: true
+
+    - name: Deploy MySQL config
+      ansible.builtin.lineinfile:
+        path: /etc/mysql/mysql.conf.d/mysqld.cnf
+        regexp: ^bind-address.*
+        line: bind-address = {{ ansible_host }}
+      notify: restart mysql
+    
+    - name: Run Handler Now
+      ansible.builtin.meta: flush_handlers
+
+    - name: Create DB
+      community.mysql.mysql_db:
+        name: "{{ mysql_app_db }}"
+        state: present
+
+    - name: Create User for web
+      community.mysql.mysql_user:
+        name: "{{ mysql_app_user }}"
+        host: "{{ hostvars['web01']['ansible_host'] }}"
+        password: "{{ mysql_app_password }}"
+        priv: "{{ mysql_app_db }}.*:ALL"
+        state: present
+
+  handlers:
+    - name: restart mysql
+      ansible.builtin.systemd:
+        name: mysql
+        state: restarted
