@@ -11,6 +11,6 @@ smtp_password: "{{ vault_smtp_password }}"
 alert_email_to: "{{ vault_alert_email_to }}"
 
 # DB
-mysql_app_user: usedcar
-mysql_app_password: "{{ vault_mysql_app_password }}"
-mysql_app_db: car
+db_app_user: usedcar
+db_app_password: "{{ vault_db_app_password }}"
+db_app_name: car
