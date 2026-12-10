@@ -211,8 +211,14 @@
     - name: Run Handler Now
       ansible.builtin.meta: flush_handlers
 
+    - name: Copy SQL File
+      ansible.builtin.copy:
+        src: ../files/schema.sql
+        dest: /tmp/schema.sql
+        mode: '0644'
+      register: schema_result
       
-    - name: Create DB & User
+    - name: Set up DB, User, Schema
       become_user: postgres
       block:
         - name: Create User
@@ -225,6 +231,13 @@
           community.postgresql.postgresql_db:
             name:  "{{ db_app_name }}"
             owner: "{{ db_app_user }}"
+    
+        - name: Execute Script
+          community.postgresql.postgresql_script:
+            login_db: "{{ db_app_name }}"
+            path: /tmp/schema.sql
+            session_role: "{{ db_app_user }}"
+          when: schema_result.changed
 
   handlers:
     - name: restart postgresql
