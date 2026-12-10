@@ -17,7 +17,7 @@
       - name: web01
         user: webops
         vmid: 121
-        memory: 768
+        memory: 1024
         ip: 10.10.10.21
         disk_size: 10
       - name: db01
