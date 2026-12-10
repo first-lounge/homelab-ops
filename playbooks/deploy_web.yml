@@ -1,9 +1,10 @@
-- name: Install Node Exporter on all VMs
+- name: Deploy on Web VM
   hosts: web
   become: true
   vars:
     app_user: usedcar
     app_dir: /opt/usedcar
+    app_service: usedcar
   tasks:
     - name: Install Git, Python3, ACL
       ansible.builtin.apt:
@@ -36,8 +37,92 @@
       ansible.builtin.command:
         cmd: google-chrome --version
       register: result
+      changed_when: false
 
     - name: Debug result
       ansible.builtin.debug:
         var: result.stdout
-      when: result.changed
+
+    - name: Create a system user 'usedcar' with home directory
+      ansible.builtin.user:
+        name: "{{ app_user }}"
+        shell: /usr/sbin/nologin
+        create_home: yes
+        home: "{{ app_dir }}"
+        system: true
+
+    - name: Clone a repo
+      ansible.builtin.git:
+        repo: https://github.com/first-lounge/UsedCar.git
+        dest: "{{ app_dir }}/src"
+        version: main
+      notify: restart usedcar
+
+    - name: Install python packages
+      ansible.builtin.pip:
+        virtualenv: "{{ app_dir }}/venv"
+        virtualenv_command: python3 -m venv
+        requirements: "{{ app_dir }}/src/requirements.txt"
+      notify: restart usedcar
+
+    - name: Create Crawling CSV Folder
+      ansible.builtin.file:
+        path: "{{ app_dir }}/data"
+        state: directory
+        owner: "{{ app_user }}"
+        group: "{{ app_user }}"
+        mode: "0750"
+
+    - name: Create Streamlit Folder
+      ansible.builtin.file:
+        path: "{{ app_dir }}/src/app/.streamlit"
+        state: directory
+        owner: "{{ app_user }}"
+        group: "{{ app_user }}"
+           
+    - name: Create secrets.toml
+      ansible.builtin.template:
+        src: ../templates/secrets.toml.j2
+        dest: "{{ app_dir }}/src/app/.streamlit/secrets.toml"
+        owner: "{{ app_user }}"
+        mode: "0600"
+      notify: restart usedcar
+
+    - name: Create settings.ini
+      ansible.builtin.template:
+        src: ../templates/settings.ini.j2
+        dest: "{{ app_dir }}/src/settings.ini"
+        owner: "{{ app_user }}"
+        mode: "0600"
+
+    - name: Create usedcar.service
+      ansible.builtin.template:
+        src: ../templates/usedcar.service.j2
+        dest: "/etc/systemd/system/{{ app_service }}.service"
+        mode: "0644"
+      notify: restart usedcar
+
+    - name: Run Handler Now
+      ansible.builtin.meta: flush_handlers
+
+    - name: Start and Enable usedcar.service
+      ansible.builtin.systemd:
+        name: "{{ app_service }}"
+        state: started
+        enabled: true
+
+    - name: Check Streamlit
+      ansible.builtin.uri:
+        url: http://localhost:8501/_stcore/health
+        status_code: 200
+      register: health
+      until: health.status == 200
+      retries: 5
+      delay: 5
+
+  handlers:
+    - name: restart usedcar
+      ansible.builtin.systemd:
+        state: restarted
+        daemon_reload: true
+        name: "{{ app_service }}"
