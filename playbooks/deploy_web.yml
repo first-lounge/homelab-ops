@@ -1,0 +1,43 @@
+- name: Install Node Exporter on all VMs
+  hosts: web
+  become: true
+  vars:
+    app_user: usedcar
+    app_dir: /opt/usedcar
+  tasks:
+    - name: Install Git, Python3, ACL
+      ansible.builtin.apt:
+        name: 
+          - git
+          - python3-venv
+          - acl
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+    
+    - name: Add Chrome repo with key
+      ansible.builtin.deb822_repository:
+        name: google-chrome
+        types: deb
+        uris: https://dl.google.com/linux/chrome/deb/
+        suites: stable
+        architectures: amd64
+        components:
+          - main
+        signed_by: https://dl.google.com/linux/linux_signing_key.pub
+
+    - name: Install Chrome
+      ansible.builtin.apt:
+        name: google-chrome-stable
+        state: present
+        update_cache: true
+
+    - name: Check Chrome
+      ansible.builtin.command:
+        cmd: google-chrome --version
+      register: result
+
+    - name: Debug result
+      ansible.builtin.debug:
+        var: result.stdout
+      when: result.changed

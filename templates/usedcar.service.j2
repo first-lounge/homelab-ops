@@ -1,0 +1,13 @@
+[Unit]
+Description=UsedCar Streamlit app
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User={{ app_user }}
+WorkingDirectory={{ app_dir }}/src/app
+ExecStart={{ app_dir }}/venv/bin/streamlit run streamlit_app.py --server.port 8501 --server.address 0.0.0.0 --server.headless true
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

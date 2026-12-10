@@ -1,0 +1,10 @@
+[db_info]
+db = {{ db_app_name }}
+host = {{ hostvars['db01']['ansible_host'] }}
+user = {{ db_app_user }}
+passwd = {{ db_app_password }}
+port = 5432
+charset = UTF8
+
+[paths]
+data_dir = {{ app_dir }}/data
