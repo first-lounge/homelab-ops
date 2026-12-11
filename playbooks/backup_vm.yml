@@ -8,10 +8,20 @@
       api_token_secret: "{{ proxmox_api_token_secret  }}"
       validate_certs: false
     community.general.proxmox_storage_contents_info: *pve_api
-    community.general.proxmox_kvm: *pve_api
+    community.general.proxmox_kvm:
+      <<: *pve_api
+      node: "{{ proxmox_node }}"
   vars:
     pg_user: postgres
     db_vmid: 122
+    node: "{{ proxmox_node }}"
+    storage: "local-lvm"
+    gateway: 10.10.10.1
+    restore_vmname: db01-restore-test
+    restore_user: dbops
+    restore_vmid: 9122
+    restore_memory: 512
+    restore_ip: 10.10.10.29
   tasks:
     - name: Record production row counts
       delegate_to: db01
@@ -32,7 +42,51 @@
         backup_mode: snapshot
         compress: zstd
         wait: true
-        wait_timeout: 1800
+        wait_timeout: 600
         retention: keep-last=3
         mode: include
         vmids: ["{{ db_vmid }}"]
+    
+    - name: Check back up file name
+      community.general.proxmox_storage_contents_info:
+        node: "{{ node }}"
+        storage: local
+        content: backup
+        vmid: "{{ db_vmid }}"
+      register: backup_file
+
+    - name: Save back up file name
+      ansible.builtin.set_fact:
+        latest_backup: "{{ (backup_file.proxmox_storage_content | sort(attribute='ctime') | last).volid }}"
+
+    - name: Remove leftover restore VM # VM 남아있으면 삭제
+      community.general.proxmox_kvm:
+        vmid: "{{ restore_vmid }}"
+        state: absent
+        force: true
+
+    - name: Restore test on VM 9122
+      block:
+      - name: Restore to latest back up
+        community.general.proxmox_kvm:
+          archive: "{{ latest_backup }}"
+          vmid: "{{ restore_vmid }}"
+          storage: "{{ storage }}"
+          timeout: 600
+
+      - name: Change config before start db vm
+        community.general.proxmox_kvm:
+          vmid: "{{ restore_vmid }}"
+          name: "{{ restore_vmname }}"
+          memory: "{{ restore_memory }}"
+          ipconfig:
+            ipconfig0: "ip={{ restore_ip }}/24,gw={{ gateway }}"
+          net:
+            net0: 'virtio,bridge=vmbr1'
+          update: true
+          update_unsafe: true
+
+      # - name: Start restore vm
+      #   community.general.proxmox_kvm:
+      #     vmid: "{{ restore_vmid }}"
+      #     state: started

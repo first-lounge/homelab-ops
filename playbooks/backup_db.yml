@@ -17,7 +17,6 @@
         group: "{{ pg_user }}"
         mode: "0700"
 
-
     - name: Back up DB and roles
       become_user: "{{ pg_user }}"
       block:
