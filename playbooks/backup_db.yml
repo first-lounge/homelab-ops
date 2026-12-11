@@ -1,0 +1,104 @@
+- name: Backup on DB VM
+  hosts: db
+  become: true
+  vars:
+    pg_user: postgres
+    backup_dir: /var/backups/postgresql
+  tasks:
+    - name: Set back up time
+      ansible.builtin.set_fact:
+        backup_ts: "{{ ansible_date_time.iso8601_basic_short }}"
+
+    - name: Create back up folder
+      ansible.builtin.file:
+        path: "{{ backup_dir }}"
+        state: directory
+        owner: "{{ pg_user }}"
+        group: "{{ pg_user }}"
+        mode: "0700"
+
+
+    - name: Back up DB and roles
+      become_user: "{{ pg_user }}"
+      block:
+      - name: Count rows in each table
+        community.postgresql.postgresql_query:
+          login_db: "{{ db_app_name }}"
+          query: >
+            SELECT 
+              (SELECT count(*) FROM main) as main, 
+              (SELECT count(*) FROM price_info) as price_info, 
+              (SELECT count(*) FROM sales_list) as sales_list
+        register: row_counts
+
+      - name: Dump an existing database using the custom format
+        community.postgresql.postgresql_db:
+          name: "{{ db_app_name }}"
+          state: dump
+          target: "{{ backup_dir }}/{{ db_app_name }}_{{ backup_ts }}.pgc"
+
+      - name: Dump db role and authorization
+        ansible.builtin.command:
+          cmd: pg_dumpall --globals-only -f "{{ backup_dir }}/globals_{{ backup_ts }}.sql"
+
+      - name: Restrict globals file to owner only
+        ansible.builtin.file:
+          path: "{{ backup_dir }}/globals_{{ backup_ts }}.sql"
+          mode: "0600"
+
+    - name: Restore test on temporary DB
+      become_user: "{{ pg_user }}"
+      block:
+      - name: Drop test db
+        community.postgresql.postgresql_db:
+          name: "{{ db_app_name }}_restore_test"
+          state: absent
+
+      - name: Create test db
+        community.postgresql.postgresql_db:
+          name: "{{ db_app_name }}_restore_test"
+          state: present
+          owner: "{{ db_app_user }}"
+
+      - name: Restore test db
+        community.postgresql.postgresql_db:
+          name: "{{ db_app_name }}_restore_test"
+          state: restore
+          target: "{{ backup_dir }}/{{ db_app_name }}_{{ backup_ts }}.pgc"
+
+      - name: Count rows in test db
+        community.postgresql.postgresql_query:
+          login_db: "{{ db_app_name }}_restore_test"
+          query: >
+            SELECT 
+              (SELECT count(*) FROM main) as main, 
+              (SELECT count(*) FROM price_info) as price_info, 
+              (SELECT count(*) FROM sales_list) as sales_list
+        register: test_row_counts
+    
+      - name: Check counts
+        ansible.builtin.assert:
+          that: row_counts.query_result == test_row_counts.query_result
+          fail_msg: "Restore test FAILED: production={{ row_counts.query_result }} restored={{ test_row_counts.query_result }}"
+          success_msg: "Restore test passed: {{ test_row_counts.query_result[0] }} from {{ db_app_name }}_{{ backup_ts }}.pgc"
+
+      always:
+      - name: Drop test db
+        community.postgresql.postgresql_db:
+          name: "{{ db_app_name }}_restore_test"
+          state: absent
+
+    - name: Find old back up files
+      ansible.builtin.find:
+        paths: "{{ backup_dir }}"
+        age: 7d
+      register: old_backups
+
+    - name: Delete old back up files
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: absent
+      loop: "{{ old_backups.files }}"
+      loop_control:
+        label: "{{ item.path }}"
+      
