@@ -86,7 +86,7 @@
           update: true
           update_unsafe: true
 
-      # - name: Start restore vm
-      #   community.general.proxmox_kvm:
-      #     vmid: "{{ restore_vmid }}"
-      #     state: started
+      - name: Start restore vm
+        community.general.proxmox_kvm:
+          vmid: "{{ restore_vmid }}"
+          state: started
