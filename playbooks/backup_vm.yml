@@ -1,0 +1,38 @@
+- name: Backup VMs
+  hosts: localhost
+  module_defaults:
+    community.general.proxmox_backup: &pve_api
+      api_host: "{{ proxmox_api_host }}"
+      api_user: "{{ proxmox_api_user }}"
+      api_token_id: "{{ proxmox_api_token_id  }}"
+      api_token_secret: "{{ proxmox_api_token_secret  }}"
+      validate_certs: false
+    community.general.proxmox_storage_contents_info: *pve_api
+    community.general.proxmox_kvm: *pve_api
+  vars:
+    pg_user: postgres
+    db_vmid: 122
+  tasks:
+    - name: Record production row counts
+      delegate_to: db01
+      become: true
+      become_user: "{{ pg_user }}"
+      community.postgresql.postgresql_query:
+        login_db: "{{ db_app_name }}"
+        query: >
+          SELECT 
+            (SELECT count(*) FROM main) as main, 
+            (SELECT count(*) FROM price_info) as price_info, 
+            (SELECT count(*) FROM sales_list) as sales_list
+      register: row_counts
+    
+    - name: Back up db01 VM to local storage
+      community.general.proxmox_backup:
+        storage: local
+        backup_mode: snapshot
+        compress: zstd
+        wait: true
+        wait_timeout: 1800
+        retention: keep-last=3
+        mode: include
+        vmids: ["{{ db_vmid }}"]
