@@ -90,3 +90,46 @@
         community.general.proxmox_kvm:
           vmid: "{{ restore_vmid }}"
           state: started
+
+      - name: Add restore vm to inventory
+        ansible.builtin.add_host:
+          name: "{{ restore_vmname }}"
+          ansible_host: "{{ restore_ip }}"
+          ansible_user: "{{ restore_user }}"
+
+      - name: Wait for ssh connection
+        ansible.builtin.wait_for_connection:
+          timeout: 300
+        delegate_to: "{{ restore_vmname }}"
+
+      - name: Wait for postgresql
+        ansible.builtin.wait_for:
+          path: /var/run/postgresql/.s.PGSQL.5432
+          timeout: 300
+        delegate_to: "{{ restore_vmname }}"
+
+      - name: Record restore row counts
+        delegate_to: "{{ restore_vmname }}"
+        become: true
+        become_user: "{{ pg_user }}"
+        community.postgresql.postgresql_query:
+          login_db: "{{ db_app_name }}"
+          query: >
+            SELECT 
+              (SELECT count(*) FROM main) as main, 
+              (SELECT count(*) FROM price_info) as price_info, 
+              (SELECT count(*) FROM sales_list) as sales_list
+        register: restored_counts
+
+      - name: Check counts
+        ansible.builtin.assert:
+          that: row_counts.query_result == restored_counts.query_result
+          fail_msg: "Restore test FAILED: production={{ row_counts.query_result }} restored={{ restored_counts.query_result }}"
+          success_msg: "Restore test passed: {{ restored_counts.query_result[0] }} from {{ latest_backup }}"
+      
+      always:
+      - name: Clean restore vm
+        community.general.proxmox_kvm:
+          vmid: "{{ restore_vmid }}"
+          state: absent
+          force: true
