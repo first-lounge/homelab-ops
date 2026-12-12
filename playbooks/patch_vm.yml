@@ -1,0 +1,96 @@
+- name: Patch VMs
+  hosts: monitoring:web:db
+  become: true
+  serial: 1                     # 패치 및 재부팅은 vm 한 대씩 진행
+  max_fail_percentage: 0        # vm 한 대라도 실패하면 멈춤
+  module_defaults:
+    community.general.proxmox_snap: &pve_api
+      api_host: "{{ proxmox_api_host }}"
+      api_user: "{{ proxmox_api_user }}"
+      api_token_id: "{{ proxmox_api_token_id  }}"
+      api_token_secret: "{{ proxmox_api_token_secret  }}"
+      validate_certs: false
+    community.general.proxmox_kvm:
+      <<: *pve_api
+      node: "{{ proxmox_node }}"
+  tasks:
+    - name: Remove leftover pre_patch snapshot
+      community.general.proxmox_snap:
+        vmid: "{{ vmid }}"
+        snapname: pre_patch
+        state: absent
+      become: false
+      delegate_to: localhost
+
+    - name: Take snapshot before patch
+      community.general.proxmox_snap:
+        vmid: "{{ vmid }}"
+        snapname: pre_patch
+      become: false
+      delegate_to: localhost
+
+    - name: Patch Process
+      block:
+      - name: Update all packages and Upgrade the OS
+        ansible.builtin.apt:
+          update_cache: true
+          upgrade: dist
+
+      - name: Check stat for reboot
+        ansible.builtin.stat:
+          path: /var/run/reboot-required
+        register: reboot_required
+      
+      - name: Reboot vm
+        ansible.builtin.reboot:
+          msg: "Rebooting vm in 5 seconds"
+        when: reboot_required.stat.exists
+
+      - name: HTTP health check
+        ansible.builtin.uri:
+          url: "{{ item }}"
+          status_code: 200
+        loop: "{{ health_urls | default([]) }}"  
+        register: http_health
+        until: http_health.status == 200
+        retries: 5
+        delay: 5
+        become: false
+
+      - name: DB health check
+        ansible.builtin.command: pg_isready
+        register: db_health
+        until: db_health.rc == 0
+        retries: 12
+        delay: 5
+        changed_when: false
+        when: "'db' in group_names"
+        become: false
+
+      - name: Remove vm snapshot
+        community.general.proxmox_snap:
+          vmid: "{{ vmid }}"
+          state: absent
+          snapname: pre_patch
+        delegate_to: localhost
+        become: false
+
+      rescue:
+      - name: Rollback vm snapshot
+        community.general.proxmox_snap:
+          vmid: "{{ vmid }}"
+          state: rollback
+          snapname: pre_patch
+        become: false
+        delegate_to: localhost
+
+      - name: Start rollback vm
+        community.general.proxmox_kvm:
+          vmid: "{{ vmid }}"
+          state: started
+        become: false
+        delegate_to: localhost
+
+      - name: Stop after rollback
+        ansible.builtin.fail:
+          msg: "{{ inventory_hostname }} 패치 실패({{ ansible_failed_task.name }}): 패치 전 스냅샷으로 롤백 완료. 나머지 서버는 패치하지 않음."
