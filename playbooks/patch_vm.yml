@@ -53,7 +53,7 @@
         loop: "{{ health_urls | default([]) }}"  
         register: http_health
         until: http_health.status == 200
-        retries: 5
+        retries: 12
         delay: 5
         become: false
 
