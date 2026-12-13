@@ -82,3 +82,16 @@
       loop: "{{ vms }}"
       loop_control:
         label: "{{ item.name }}"
+
+- name: Wait for VMs to finish booting
+  hosts: services
+  gather_facts: false
+  tasks:
+    - name: Wait for ssh connection
+      ansible.builtin.wait_for_connection:
+        timeout: 300
+
+    - name: Wait for cloud-init to finish
+      ansible.builtin.wait_for:
+        path: /var/lib/cloud/instance/boot-finished
+        timeout: 300

@@ -87,6 +87,12 @@
           name: "{{ db_app_name }}_restore_test"
           state: absent
 
+    - name: Store back up file to admin vm
+      ansible.builtin.fetch:
+        src: "{{ backup_dir }}/{{ db_app_name }}_{{ backup_ts }}.pgc"
+        dest: /home/ops/backups/db/
+        flat: true
+
     - name: Find old back up files
       ansible.builtin.find:
         paths: "{{ backup_dir }}"
