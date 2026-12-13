@@ -4,6 +4,7 @@
   vars:
     pg_user: postgres
     backup_dir: /var/backups/postgresql
+    db_backup_local_dir: /home/ops/backups/db/
   tasks:
     - name: Set back up time
       ansible.builtin.set_fact:
@@ -87,11 +88,18 @@
           name: "{{ db_app_name }}_restore_test"
           state: absent
 
-    - name: Store back up file to admin vm
+    - name: Store back up file to local
       ansible.builtin.fetch:
         src: "{{ backup_dir }}/{{ db_app_name }}_{{ backup_ts }}.pgc"
-        dest: /home/ops/backups/db/
+        dest: "{{ db_backup_local_dir }}"
         flat: true
+
+    - name: Copy row counts result to local
+      ansible.builtin.copy:
+        content: "{{ row_counts.query_result[0] | to_json }}"
+        dest: "{{ db_backup_local_dir }}{{ db_app_name }}_{{ backup_ts }}.json"
+      delegate_to: localhost
+      become: false
 
     - name: Find old back up files
       ansible.builtin.find:

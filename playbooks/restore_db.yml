@@ -1,0 +1,68 @@
+- name: Restore db
+  hosts: db
+  become: true
+  vars:
+    pg_user: postgres
+    backup_db_path: /home/ops/backups/db/
+  tasks:
+    - name: Find latest counts file
+      ansible.builtin.find:
+        path: "{{ backup_db_path }}"
+        patterns: "*.json"
+      delegate_to: localhost
+      become: false
+      register: found
+
+    - name: check backup exists
+      ansible.builtin.assert:
+        that: found.matched > 0
+        fail_msg: "{{ backup_db_path }} 에 검증된 백업 json 파일이 없습니다."
+
+    - name: Set counts file
+      ansible.builtin.set_fact:
+        local_counts_path: "{{ (found.files | sort(attribute='mtime') | last).path }}"
+
+    - name: Set restore files and expected counts
+      ansible.builtin.set_fact:
+        local_pgc_path: "{{ (local_counts_path | splitext | first) ~ '.pgc' }}"
+        remote_pgc_path: "/tmp/{{ local_counts_path | basename | splitext | first }}.pgc"
+        expected_counts: "{{ lookup('file', local_counts_path) | from_json }}"
+
+    - name: Copy restore file to db vm
+      ansible.builtin.copy:
+        src: "{{ local_pgc_path }}"   # ctl01에서
+        dest: "{{ remote_pgc_path }}" # db01로
+        owner: postgres
+        mode: "0600"
+    
+    - name: Restore DB and verify
+      become_user: "{{ pg_user }}"
+      block:
+      - name: Restore db
+        community.postgresql.postgresql_db:
+          name: "{{ db_app_name }}"
+          state: restore
+          target: "{{ remote_pgc_path }}"
+          target_opts: "--clean --if-exists"
+
+      - name: Count rows in each table
+        community.postgresql.postgresql_query:
+          login_db: "{{ db_app_name }}"
+          query: >
+            SELECT 
+              (SELECT count(*) FROM main) as main, 
+              (SELECT count(*) FROM price_info) as price_info, 
+              (SELECT count(*) FROM sales_list) as sales_list
+        register: restored_counts
+
+      - name: Check counts
+        ansible.builtin.assert:
+          that: restored_counts.query_result[0] == expected_counts
+          fail_msg: "Restore test FAILED: expected={{ expected_counts }} restored={{ restored_counts.query_result[0] }}"
+          success_msg: "Restore test passed: {{ restored_counts.query_result[0] }} from {{ local_pgc_path | basename }}"
+    
+      always:
+      - name: Remove restore file
+        ansible.builtin.file:
+          path: "{{ remote_pgc_path }}"
+          state: absent
